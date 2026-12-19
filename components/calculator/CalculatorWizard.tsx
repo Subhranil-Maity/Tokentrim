@@ -11,6 +11,7 @@ import {
 import { Workload, type WorkloadLine } from "@/lib/validation";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingState } from "@/components/shared/LoadingState";
+import { ErrorState } from "@/components/shared/ErrorState";
 import { WizardProgress, type WizardStepDef } from "./WizardProgress";
 import { StepNavigation } from "./StepNavigation";
 import { SpendingStep } from "./SpendingStep";
@@ -91,6 +92,7 @@ export function CalculatorWizard() {
     {}
   );
   const [titleError, setTitleError] = React.useState<string | undefined>();
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = React.useState(false);
 
   const handleChangeLine = (index: number, patch: Partial<WorkloadLine>) => {
@@ -202,8 +204,10 @@ export function CalculatorWizard() {
     setCurrentStep((prev) => Math.max(0, prev - 1));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
     if (!analysisTitle.trim()) {
       setTitleError("Please enter a title for your analysis.");
       setCurrentStep(0);
@@ -221,27 +225,47 @@ export function CalculatorWizard() {
     const parsedWorkload = Workload.parse({ lines });
     setIsAnalyzing(true);
 
-    // Run the existing deterministic calculator directly
-    const report = optimizeWorkload(parsedWorkload);
-
-    const stored: StoredAnalysis = {
-      id: `calc-${Date.now().toString(36)}`,
-      createdAt: new Date().toISOString().slice(0, 10),
-      title: analysisTitle.trim(),
-      spendReference: spendBand,
-      workload: parsedWorkload,
-      report,
-    };
-
     try {
-      sessionStorage.setItem(CALCULATOR_STORAGE_KEY, JSON.stringify(stored));
-    } catch {
-      // Ignore storage quota issues; navigation still proceeds
-    }
+      const response = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsedWorkload),
+      });
 
-    setTimeout(() => {
-      router.push("/results/demo?source=calculator");
-    }, 350);
+      const data = (await response.json().catch(() => null)) as {
+        id?: string;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !data?.id) {
+        setSubmitError(
+          data?.error ?? "Could not save report. Please try again."
+        );
+        setIsAnalyzing(false);
+        return;
+      }
+
+      const report = optimizeWorkload(parsedWorkload);
+      const stored: StoredAnalysis = {
+        id: data.id,
+        createdAt: new Date().toISOString().slice(0, 10),
+        title: analysisTitle.trim(),
+        spendReference: spendBand,
+        workload: parsedWorkload,
+        report,
+      };
+
+      try {
+        sessionStorage.setItem(CALCULATOR_STORAGE_KEY, JSON.stringify(stored));
+      } catch {
+        // Ignore storage quota issues
+      }
+
+      router.push(`/report/${data.id}`);
+    } catch {
+      setSubmitError("Network error while saving your report. Please try again.");
+      setIsAnalyzing(false);
+    }
   };
 
   const { summaryErrors } = extractZodErrors({ lines });
@@ -264,6 +288,13 @@ export function CalculatorWizard() {
 
       <Card className="border-border bg-card">
         <CardContent className="p-5 sm:p-8">
+          {submitError && (
+            <ErrorState
+              title="Could not save analysis"
+              description={submitError}
+              className="mb-6"
+            />
+          )}
           <form onSubmit={handleSubmit} noValidate>
             {currentStep === 0 && (
               <SpendingStep

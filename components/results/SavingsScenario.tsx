@@ -6,13 +6,16 @@ import { CurrencyDisplay } from "@/components/shared/CurrencyDisplay";
 interface SavingsScenarioProps {
   monthlySavingsUsd: number;
   allLinesEfficient: boolean;
+  reportId?: string;
 }
 
 export function SavingsScenario({
   monthlySavingsUsd,
   allLinesEfficient,
+  reportId,
 }: SavingsScenarioProps) {
   const tier = getSavingsScenarioTier(monthlySavingsUsd, allLinesEfficient);
+  const alertsHref = reportId ? `/alerts?reportId=${encodeURIComponent(reportId)}` : "/alerts";
 
   if (tier === "high") {
     return (
@@ -35,7 +38,7 @@ export function SavingsScenario({
           </div>
         </div>
         <Link
-          href="/alerts"
+          href={alertsHref}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-indigo-200 bg-card px-4 text-sm font-medium text-primary transition-colors hover:bg-indigo-50"
         >
           <Bell className="size-4" aria-hidden="true" />
@@ -66,7 +69,7 @@ export function SavingsScenario({
           </div>
         </div>
         <Link
-          href="/alerts"
+          href={alertsHref}
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
         >
           <Bell className="size-4" aria-hidden="true" />
@@ -95,7 +98,7 @@ export function SavingsScenario({
         </div>
       </div>
       <Link
-        href="/alerts"
+        href={alertsHref}
         className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
       >
         <span>Tell me when prices drop for my stack</span>

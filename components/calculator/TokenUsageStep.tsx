@@ -77,7 +77,7 @@ export function TokenUsageStep({
                 <FormField
                   id={`line-${index}-requests`}
                   label="Requests / month"
-                  description="0 to 1,000,000,000"
+                  description={`Exact request count/mo (e.g., 100,000 = 100K/mo).`}
                   required
                   error={reqError}
                 >
@@ -101,8 +101,8 @@ export function TokenUsageStep({
                 <FormField
                   id={`line-${index}-input-tokens`}
                   label="Avg input tokens / req"
-                  description="1 to 1,000,000"
-                  tooltip="Includes system prompt, context/RAG documents, and user message."
+                  description={`Exact tokens per request, not millions (1–1,000,000). Monthly total: ${formatMillions(monthlyIn)} tokens.`}
+                  tooltip="Includes system prompt, context/RAG documents, and user message. Enter e.g. 2000 for 2K tokens/req."
                   required
                   error={inError}
                 >
@@ -126,8 +126,8 @@ export function TokenUsageStep({
                 <FormField
                   id={`line-${index}-output-tokens`}
                   label="Avg output tokens / req"
-                  description="1 to 200,000"
-                  tooltip="Generated completion tokens. Output tokens typically cost 3x–5x more than input."
+                  description={`Exact tokens per request, not millions (1–200,000). Monthly total: ${formatMillions(monthlyOut)} tokens.`}
+                  tooltip="Generated completion tokens per request. Enter e.g. 350 for 350 tokens/req."
                   required
                   error={outError}
                 >

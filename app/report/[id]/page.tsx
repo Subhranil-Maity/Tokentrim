@@ -7,25 +7,70 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { ReportHeader } from "@/components/results/ReportHeader";
 import { SavingsHero } from "@/components/results/SavingsHero";
 import { MetricCard } from "@/components/results/MetricCard";
+import { SavingsScenario } from "@/components/results/SavingsScenario";
 import { SavingsChart } from "@/components/results/SavingsChart";
 import { ModelComparisonTable } from "@/components/results/ModelComparisonTable";
 import { RecommendationCard } from "@/components/results/RecommendationCard";
 import { CopyLinkButton } from "@/components/shared/CopyLinkButton";
+import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { Badge } from "@/components/ui/badge";
+import type { WorkloadOptimizationReport } from "@/lib/engine";
 import { getDemoScenarioReport, type DemoScenarioKey } from "@/lib/meterline-helpers";
+import { supabase } from "@/lib/supabase";
 
-function resolveMockReport(id: string) {
-  const normalized = id.toLowerCase();
-  let key: DemoScenarioKey = "high";
-  if (normalized.includes("mod")) key = "moderate";
-  else if (normalized.includes("lean") || normalized.includes("low")) key = "low";
+const DEMO_REPORT_IDS: Record<string, DemoScenarioKey> = {
+  "demo-2026": "high",
+  "demo-high-2026": "high",
+  "demo-mod-2026": "moderate",
+  "demo-lean-2026": "low",
+};
 
-  const base = getDemoScenarioReport(key);
+async function loadReport(id: string): Promise<{
+  id: string;
+  title: string;
+  createdAt: string;
+  report: WorkloadOptimizationReport;
+  isDemo: boolean;
+} | null> {
+  const demoKey = DEMO_REPORT_IDS[id.toLowerCase()];
+  if (demoKey) {
+    const base = getDemoScenarioReport(demoKey);
+    return {
+      id,
+      title: "Shared AI Infrastructure Cost Report",
+      createdAt: base.createdAt,
+      report: base.report,
+      isDemo: true,
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("reports")
+    .select("id, result, pricing_version, created_at")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[/report/[id]] Supabase query failed:", error.message);
+    return null;
+  }
+
+  if (!data || !data.result) {
+    return null;
+  }
+
+  const createdAt =
+    typeof data.created_at === "string"
+      ? data.created_at.slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+
   return {
-    ...base,
-    id,
-    title: "Shared AI Infrastructure Cost Report",
+    id: data.id,
+    title: "AI Infrastructure Cost Optimization Report",
+    createdAt,
+    report: data.result as WorkloadOptimizationReport,
+    isDemo: false,
   };
 }
 
@@ -35,9 +80,37 @@ async function PublicReportContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const analysis = resolveMockReport(id);
+  const analysis = await loadReport(id);
+
+  if (!analysis) {
+    return (
+      <EmptyState
+        title="Report not found"
+        description={`No saved optimization report was found for ID "${id}". It may have expired or the link may be incorrect.`}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              href="/calculator"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Run a new analysis
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/results/demo"
+              className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              View demo dashboard
+            </Link>
+          </div>
+        }
+      />
+    );
+  }
+
   const { report } = analysis;
   const { totals, lines } = report;
+  const allEfficient = lines.every((l) => l.alreadyEfficient);
   const annualSavings = totals.totalSavingsUsd * 12;
 
   return (
@@ -52,9 +125,11 @@ async function PublicReportContent({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[11px]">
-            Mock presentation data
-          </Badge>
+          {analysis.isDemo && (
+            <Badge variant="outline" className="text-[11px]">
+              Sample report
+            </Badge>
+          )}
           <CopyLinkButton label="Copy report link" className="h-9 text-xs" />
         </div>
       </div>
@@ -94,6 +169,12 @@ async function PublicReportContent({
           highlight="savings"
         />
       </div>
+
+      <SavingsScenario
+        monthlySavingsUsd={totals.totalSavingsUsd}
+        allLinesEfficient={allEfficient}
+        reportId={analysis.isDemo ? undefined : analysis.id}
+      />
 
       <SavingsChart report={report} />
 
@@ -144,7 +225,14 @@ export default function PublicReportPage({
       <SiteHeader />
       <main id="main-content" className="flex-1 py-10 sm:py-12">
         <PageContainer>
-          <Suspense fallback={<LoadingState title="Loading public report" description="Preparing optimization summary..." />}>
+          <Suspense
+            fallback={
+              <LoadingState
+                title="Loading report"
+                description="Fetching optimization summary..."
+              />
+            }
+          >
             <PublicReportContent params={params} />
           </Suspense>
         </PageContainer>
