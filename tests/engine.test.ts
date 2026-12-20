@@ -5,7 +5,6 @@ import { applyBatch } from "@/lib/engine/batch";
 import { applyDowngrade } from "@/lib/engine/downgrade";
 import { optimizeLine } from "@/lib/engine";
 import { getTierModels } from "@/data/tiers";
-import { getModel } from "@/data/pricing";
 import type { WorkloadLine } from "@/lib/validation";
 
 const baseLine = (overrides: Partial<WorkloadLine> = {}): WorkloadLine => ({

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getSiteUrl } from "@/lib/format";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,6 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: "Meterline — AI Infrastructure Cost Optimization",
   description:
     "Find cheaper models for your workloads, uncover hidden LLM spending, and identify deterministic opportunities to reduce your AI infrastructure bill.",
