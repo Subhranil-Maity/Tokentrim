@@ -72,3 +72,35 @@ Run all tests with `pnpm test`, or individual files with `pnpm test <path>`.
   - Verifies `resolveActiveReportId` returns the stored ID for matching workloads and discards stale IDs when the workload changes.
   - Verifies `app/report/[id]/page.tsx` does not directly import or render `LeadForm` (delegating owner-only rendering to `ReportOwnerLeadPanel`).
   - Run: `pnpm test tests/lead-frontend.test.ts`
+
+## AI-assisted intake (Vitest)
+
+- [x] **`tests/intake-normalize.test.ts`** — Covers `lib/intake-normalize.ts`
+  - Accepts valid output for the assignment's example sentence (2 lines: support bot + nightly ticket tagging).
+  - Rejects percentage shares (e.g. `30` instead of `0.3`) as `invalid_output` without silently rescaling.
+  - Strips extra top-level fields and rejects missing required fields, bad enums, empty lines, and >8 lines.
+  - Normalizes unknown model IDs to `model: null` with `"model"` added to `inferredFields`, and dedupes/filters `inferredFields`.
+  - Rejects lines with zero requests/tokens when nothing valid remains, and handles non-JSON / markdown-fenced strings safely.
+  - Run: `pnpm test tests/intake-normalize.test.ts`
+
+- [x] **`tests/intake-budget.test.ts`** — Covers `lib/budget.ts` (Supabase mocked)
+  - Verifies `worstCaseCostMicro` returns the exact rounded-up integer for known inputs.
+  - Verifies `reserveBudget` returns `daily_limit` when `reserve_llm_budget` returns `false`.
+  - Verifies `reserveBudget` fails closed with `budget_error` when the RPC errors.
+  - Verifies `getAiStatus` for `ai_disabled`, `not_configured`, `daily_limit`, and `available`.
+  - Run: `pnpm test tests/intake-budget.test.ts`
+
+- [x] **`tests/intake-route.test.ts`** — Covers `app/api/intake/route.ts` (Supabase and `fetch` mocked)
+  - Verifies 413 for bodies over 4 KB and 400 with field error for text shorter than 10 characters.
+  - Verifies `AI_ENABLED=false` returns `ai_disabled` fallback with no provider call.
+  - Verifies the 6th intake request from one IP within an hour returns 429 with `Retry-After` and the manual fallback shape.
+  - Verifies `reserve_llm_budget` returning `false` or erroring makes no provider call.
+  - Verifies slow fetch returns `timeout`, provider 500 returns `provider_error` without leaking body or API key, and prompt-injection/malformed output falls back to `invalid_output`.
+  - Verifies successful calls return `{ ok: true, lines, source: "ai" }`, pass the API key in `x-goog-api-key` header (never URL), and call `release_llm_budget`.
+  - Run: `pnpm test tests/intake-route.test.ts`
+
+- [x] **`tests/intake-state.test.ts`** — Covers `lib/intake-state.ts` (pure UI state helpers)
+  - Verifies review screen confirm validation stays disabled until schema passes and `model: null` rows are chosen.
+  - Verifies editing an inferred field removes its `"Estimated"` badge.
+  - Verifies removing a line shifts higher indices in the `inferred` map.
+  - Run: `pnpm test tests/intake-state.test.ts`

@@ -3,6 +3,16 @@ import { z } from "zod";
 const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 
+const optionalNonEmptyString = z.preprocess(
+  emptyToUndefined,
+  z.string().min(1).optional()
+);
+
+const optionalPositiveNumber = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number().finite().positive().optional()
+);
+
 const EnvSchema = z.object({
   SUPABASE_URL: z.string().url("SUPABASE_URL must be a valid URL"),
   SUPABASE_SERVICE_ROLE_KEY: z
@@ -36,6 +46,31 @@ const EnvSchema = z.object({
       .enum(["true", "false"])
       .default("false")
       .transform((val) => val === "true")
+  ),
+
+  // AI-assisted intake (server-only, never logged, never NEXT_PUBLIC_)
+  AI_ENABLED: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((val) => val === "true")
+  ),
+  LLM_API_KEY: optionalNonEmptyString,
+  LLM_MODEL: optionalNonEmptyString,
+  LLM_INPUT_PRICE_PER_1M: optionalPositiveNumber,
+  LLM_OUTPUT_PRICE_PER_1M: optionalPositiveNumber,
+  LLM_DAILY_BUDGET_USD: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().finite().positive().default(2)
+  ),
+  LLM_MAX_OUTPUT_TOKENS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(64).max(8192).default(800)
+  ),
+  LLM_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(500).max(30_000).default(8000)
   ),
 });
 

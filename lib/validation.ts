@@ -26,8 +26,10 @@ export type WorkloadLine = z.infer<typeof WorkloadLine>;
 export const Workload = z.object({ lines: z.array(WorkloadLine).min(1).max(8) });
 export type Workload = z.infer<typeof Workload>;
 
-// LLM intake output: every field carries an "inferred" flag
+// LLM intake output: model may be null when no listed model matches;
+// inferredFields lists field names the user did not state explicitly.
 export const IntakeLine = WorkloadLine.extend({
+  model: z.string().max(60).nullable(),
   inferredFields: z.array(z.string()).max(12),
 });
 export type IntakeLine = z.infer<typeof IntakeLine>;

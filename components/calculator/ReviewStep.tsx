@@ -87,7 +87,7 @@ export function ReviewStep({
             onClick={() => onJumpToStep(0)}
             className="text-xs font-medium text-primary hover:underline"
           >
-            Edit scope
+            Edit workloads
           </button>
         </div>
       </div>

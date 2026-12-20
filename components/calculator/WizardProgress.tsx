@@ -36,7 +36,10 @@ export function WizardProgress({
 
       <nav
         aria-label="Calculator steps"
-        className="mt-4 grid grid-cols-5 gap-1.5 sm:gap-2"
+        className={cn(
+          "mt-4 grid gap-1.5 sm:gap-2",
+          steps.length === 4 ? "grid-cols-4" : "grid-cols-5"
+        )}
       >
         {steps.map((step, idx) => {
           const isCurrent = idx === currentStep;
