@@ -5,6 +5,12 @@ import { useRouter } from "next/navigation";
 import { getModel } from "@/data/pricing";
 import { optimizeWorkload } from "@/lib/engine";
 import {
+  clearSavedReport,
+  computeWorkloadSignature,
+  resolveActiveReportId,
+  saveReportRecord,
+} from "@/lib/lead-client";
+import {
   CALCULATOR_STORAGE_KEY,
   type StoredAnalysis,
 } from "@/lib/meterline-helpers";
@@ -223,7 +229,30 @@ export function CalculatorWizard() {
     }
 
     const parsedWorkload = Workload.parse({ lines });
+    const workloadSignature = computeWorkloadSignature(parsedWorkload);
+    const report = optimizeWorkload(parsedWorkload);
+    const createdAt = new Date().toISOString().slice(0, 10);
     setIsAnalyzing(true);
+
+    // Re-use the stored report ID if the workload has not changed.
+    const existingId = resolveActiveReportId(workloadSignature);
+    if (existingId) {
+      const stored: StoredAnalysis = {
+        id: existingId,
+        createdAt,
+        title: analysisTitle.trim(),
+        spendReference: spendBand,
+        workload: parsedWorkload,
+        report,
+      };
+      try {
+        sessionStorage.setItem(CALCULATOR_STORAGE_KEY, JSON.stringify(stored));
+      } catch {
+        // Ignore storage quota issues
+      }
+      router.push(`/report/${existingId}`);
+      return;
+    }
 
     try {
       const response = await fetch("/api/report", {
@@ -238,17 +267,37 @@ export function CalculatorWizard() {
       } | null;
 
       if (!response.ok || !data?.id) {
-        setSubmitError(
-          data?.error ?? "Could not save report. Please try again."
-        );
-        setIsAnalyzing(false);
+        // Keep calculator working locally even when saving fails.
+        clearSavedReport();
+        const fallbackStored: StoredAnalysis = {
+          id: "",
+          createdAt,
+          title: analysisTitle.trim(),
+          spendReference: spendBand,
+          workload: parsedWorkload,
+          report,
+        };
+        try {
+          sessionStorage.setItem(
+            CALCULATOR_STORAGE_KEY,
+            JSON.stringify(fallbackStored)
+          );
+        } catch {
+          // Ignore storage quota issues
+        }
+        router.push("/results/demo?source=calculator&save=failed");
         return;
       }
 
-      const report = optimizeWorkload(parsedWorkload);
+      saveReportRecord({
+        id: data.id,
+        workloadSignature,
+        createdAt: new Date().toISOString(),
+      });
+
       const stored: StoredAnalysis = {
         id: data.id,
-        createdAt: new Date().toISOString().slice(0, 10),
+        createdAt,
         title: analysisTitle.trim(),
         spendReference: spendBand,
         workload: parsedWorkload,
@@ -263,8 +312,24 @@ export function CalculatorWizard() {
 
       router.push(`/report/${data.id}`);
     } catch {
-      setSubmitError("Network error while saving your report. Please try again.");
-      setIsAnalyzing(false);
+      clearSavedReport();
+      const fallbackStored: StoredAnalysis = {
+        id: "",
+        createdAt,
+        title: analysisTitle.trim(),
+        spendReference: spendBand,
+        workload: parsedWorkload,
+        report,
+      };
+      try {
+        sessionStorage.setItem(
+          CALCULATOR_STORAGE_KEY,
+          JSON.stringify(fallbackStored)
+        );
+      } catch {
+        // Ignore storage quota issues
+      }
+      router.push("/results/demo?source=calculator&save=failed");
     }
   };
 

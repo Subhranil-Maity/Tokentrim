@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { LeadForm } from "@/components/LeadForm";
 import { ReportHeader } from "@/components/results/ReportHeader";
 import { SavingsHero } from "@/components/results/SavingsHero";
 import { MetricCard } from "@/components/results/MetricCard";
@@ -14,6 +15,16 @@ import { SavingsChart } from "@/components/results/SavingsChart";
 import { ModelComparisonTable } from "@/components/results/ModelComparisonTable";
 import { RecommendationCard } from "@/components/results/RecommendationCard";
 import { LoadingState } from "@/components/shared/LoadingState";
+import { ShareLinkButton } from "@/components/shared/ShareLinkButton";
+import { Button } from "@/components/ui/button";
+import {
+  computeWorkloadSignature,
+  getLeadKind,
+  resolveActiveReportId,
+  saveReportRecord,
+  shouldSaveWorkload,
+  loadSavedReport,
+} from "@/lib/lead-client";
 import {
   CALCULATOR_STORAGE_KEY,
   getDemoScenarioReport,
@@ -35,10 +46,16 @@ function readStoredAnalysis(): string | null {
 function ResultsDashboardContent() {
   const searchParams = useSearchParams();
   const isFromCalculator = searchParams.get("source") === "calculator";
+  const initialSaveFailed = searchParams.get("save") === "failed";
 
   const [activeMode, setActiveMode] = React.useState<
     "calculator" | DemoScenarioKey
   >(isFromCalculator ? "calculator" : "high");
+  const [newlySavedReportId, setNewlySavedReportId] = React.useState<string | null>(
+    null
+  );
+  const [saveError, setSaveError] = React.useState<boolean>(initialSaveFailed);
+  const [isSavingReport, setIsSavingReport] = React.useState(false);
 
   const rawStored = React.useSyncExternalStore(
     emptySubscribe,
@@ -68,10 +85,77 @@ function ResultsDashboardContent() {
     return getDemoScenarioReport(key);
   }, [activeMode, customAnalysis]);
 
+  const activeWorkloadSignature = React.useMemo(() => {
+    if (activeMode !== "calculator" || !customAnalysis?.workload) return null;
+    return computeWorkloadSignature(customAnalysis.workload);
+  }, [activeMode, customAnalysis]);
+
+  const persistedReportId = React.useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      activeWorkloadSignature
+        ? resolveActiveReportId(activeWorkloadSignature)
+        : null,
+    () => null
+  );
+
+  const savedReportId =
+    activeMode === "calculator" && activeWorkloadSignature
+      ? (newlySavedReportId ?? persistedReportId)
+      : null;
+
+  const handleSaveReport = async () => {
+    if (activeMode !== "calculator" || !customAnalysis?.workload) return;
+    const signature = computeWorkloadSignature(customAnalysis.workload);
+    const existing = loadSavedReport();
+    if (!shouldSaveWorkload(signature, existing)) {
+      if (existing?.id) {
+        setNewlySavedReportId(existing.id);
+        setSaveError(false);
+      }
+      return;
+    }
+
+    setIsSavingReport(true);
+    setSaveError(false);
+
+    try {
+      const response = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(customAnalysis.workload),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        id?: string;
+      } | null;
+
+      if (!response.ok || !data?.id) {
+        setSaveError(true);
+        setNewlySavedReportId(null);
+        return;
+      }
+
+      saveReportRecord({
+        id: data.id,
+        workloadSignature: signature,
+        createdAt: new Date().toISOString(),
+      });
+      setNewlySavedReportId(data.id);
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+      setNewlySavedReportId(null);
+    } finally {
+      setIsSavingReport(false);
+    }
+  };
+
   const { report } = analysis;
   const { totals, lines } = report;
   const allEfficient = lines.every((l) => l.alreadyEfficient);
   const annualSavings = totals.totalSavingsUsd * 12;
+  const isCalculatorMode = activeMode === "calculator" && Boolean(customAnalysis);
+  const leadKind = getLeadKind(totals.totalSavingsUsd, allEfficient);
 
   return (
     <div className="space-y-8">
@@ -125,11 +209,44 @@ function ResultsDashboardContent() {
 
       <ReportHeader
         title={analysis.title}
-        reportId={analysis.id}
+        reportId={savedReportId ?? analysis.id ?? "unsaved"}
         analysisDate={analysis.createdAt}
         pricingVersion={report.pricingVersion}
         report={report}
+        showShare={!isCalculatorMode || Boolean(savedReportId)}
       />
+
+      {isCalculatorMode && savedReportId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
+          <span className="text-sm text-muted-foreground">
+            Your report link is ready to copy or share.
+          </span>
+          <ShareLinkButton reportId={savedReportId} />
+        </div>
+      )}
+
+      {isCalculatorMode && !savedReportId && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="text-sm text-foreground/80">
+            {saveError
+              ? "We couldn't create a shareable link right now."
+              : "Save this analysis to create a shareable link and email it to yourself."}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSavingReport}
+            onClick={() => void handleSaveReport()}
+            className="h-11 min-h-[44px] shrink-0 px-4 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {isSavingReport ? "Saving..." : "Update my report link"}
+          </Button>
+        </div>
+      )}
 
       <SavingsHero report={report} />
 
@@ -180,6 +297,16 @@ function ResultsDashboardContent() {
           ))}
         </div>
       </section>
+
+      {isCalculatorMode && savedReportId && (
+        <section aria-label="Save or share this report" className="pt-2">
+          <LeadForm
+            reportId={savedReportId}
+            kind={leadKind}
+            resultsVisible
+          />
+        </section>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ interface ReportHeaderProps {
   pricingVersion: string;
   report: WorkloadOptimizationReport;
   isPublicView?: boolean;
+  showShare?: boolean;
 }
 
 export function ReportHeader({
@@ -23,6 +24,7 @@ export function ReportHeader({
   pricingVersion,
   report,
   isPublicView = false,
+  showShare = true,
 }: ReportHeaderProps) {
   const handleDownload = () => {
     const payload = {
@@ -67,7 +69,7 @@ export function ReportHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        <ShareDialog sharePath={`/report/${reportId}`} />
+        {showShare && <ShareDialog sharePath={`/report/${reportId}`} />}
 
         <Button
           type="button"

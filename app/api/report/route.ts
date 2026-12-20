@@ -8,48 +8,52 @@ import { Workload } from "@/lib/validation";
 
 const MAX_BODY_BYTES = 16_384;
 
+function jsonResponse(body: Record<string, unknown>, status: number): Response {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const rawText = await request.text();
     if (rawText.length > MAX_BODY_BYTES) {
-      return Response.json(
-        { error: "Request body too large." },
-        { status: 413 }
-      );
+      return jsonResponse({ error: "Request body too large." }, 413);
     }
 
     let json: unknown;
     try {
       json = JSON.parse(rawText);
     } catch {
-      return Response.json({ error: "Invalid JSON payload." }, { status: 400 });
+      return jsonResponse({ error: "Invalid JSON payload." }, 400);
     }
 
     const ipHash = getClientIpHash(request);
-    const allowed = await checkRateLimit(`report:${ipHash}`, 3600, 30);
+    const allowed = await checkRateLimit(`report:${ipHash}`, 3600, 20);
     if (!allowed) {
-      return Response.json(
+      return jsonResponse(
         { error: "Rate limit exceeded. Please try again later." },
-        { status: 429 }
+        429
       );
     }
 
     const parsed = Workload.safeParse(json);
     if (!parsed.success) {
-      return Response.json(
+      return jsonResponse(
         {
           error: "Validation failed.",
           issues: parsed.error.issues,
         },
-        { status: 400 }
+        400
       );
     }
 
     for (const line of parsed.data.lines) {
       if (!getModel(line.model)) {
-        return Response.json(
+        return jsonResponse(
           { error: `Unknown model "${line.model}".` },
-          { status: 400 }
+          400
         );
       }
     }
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
         details: error.details,
         hint: error.hint,
       });
-      return Response.json(
+      return jsonResponse(
         {
           error: "Failed to save report.",
           code: error.code,
@@ -88,21 +92,18 @@ export async function POST(request: Request) {
           details: error.details,
           hint: error.hint,
         },
-        { status: 500 }
+        500
       );
     }
 
     console.info("[POST /api/report] Saved report:", { id });
 
-    return Response.json(
+    return jsonResponse(
       { id, pricingVersion: result.pricingVersion },
-      { status: 201 }
+      201
     );
   } catch (err) {
     console.error("[POST /api/report] Unexpected error:", err);
-    return Response.json(
-      { error: "Unexpected server error." },
-      { status: 500 }
-    );
+    return jsonResponse({ error: "Unexpected server error." }, 500);
   }
 }

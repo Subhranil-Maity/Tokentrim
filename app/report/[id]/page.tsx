@@ -11,11 +11,13 @@ import { SavingsScenario } from "@/components/results/SavingsScenario";
 import { SavingsChart } from "@/components/results/SavingsChart";
 import { ModelComparisonTable } from "@/components/results/ModelComparisonTable";
 import { RecommendationCard } from "@/components/results/RecommendationCard";
-import { CopyLinkButton } from "@/components/shared/CopyLinkButton";
+import { ReportOwnerLeadPanel } from "@/components/results/ReportOwnerLeadPanel";
+import { ShareLinkButton } from "@/components/shared/ShareLinkButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { Badge } from "@/components/ui/badge";
 import type { WorkloadOptimizationReport } from "@/lib/engine";
+import { getLeadKind } from "@/lib/lead-client";
 import { getDemoScenarioReport, type DemoScenarioKey } from "@/lib/meterline-helpers";
 import { supabase } from "@/lib/supabase";
 
@@ -112,25 +114,27 @@ async function PublicReportContent({
   const { totals, lines } = report;
   const allEfficient = lines.every((l) => l.alreadyEfficient);
   const annualSavings = totals.totalSavingsUsd * 12;
+  const leadKind = getLeadKind(totals.totalSavingsUsd, allEfficient);
+  const isHighSavings = leadKind === "call";
 
   return (
     <div className="space-y-8">
       {/* Public report notice banner */}
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-          <Lock className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+          <Lock className="size-4 shrink-0 text-primary" aria-hidden="true" />
           <span>
             Public read-only snapshot &middot; No private email addresses or
             company identifiers are displayed.
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {analysis.isDemo && (
             <Badge variant="outline" className="text-[11px]">
               Sample report
             </Badge>
           )}
-          <CopyLinkButton label="Copy report link" className="h-9 text-xs" />
+          {!analysis.isDemo && <ShareLinkButton reportId={analysis.id} />}
         </div>
       </div>
 
@@ -194,25 +198,52 @@ async function PublicReportContent({
         </div>
       </section>
 
-      {/* Bottom CTA */}
+      {/* Owner-only lead form (client-gated via localStorage; hidden for anonymous visitors) */}
+      {!analysis.isDemo && (
+        <ReportOwnerLeadPanel reportId={analysis.id} kind={leadKind} />
+      )}
+
+      {/* Public visitor CTA */}
       <div className="flex flex-col items-start justify-between gap-4 rounded-lg border border-border bg-card p-6 sm:flex-row sm:items-center">
         <div>
           <h3 className="text-base font-semibold text-foreground">
-            Want to see these numbers for your own workloads?
+            Run your own numbers free
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Run the deterministic calculator with your models and token
-            volumes in under two minutes.
+            Use Tokentrim with your own models and token volumes in under two
+            minutes—no API keys required.
           </p>
         </div>
         <Link
-          href="/calculator"
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          href="/"
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Analyze your own stack
+          Run your own numbers free
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
+
+      {/* Secondary Meterline card for high-savings reports */}
+      {isHighSavings && (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-lg border-2 border-primary/40 bg-indigo-50/20 p-6 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-base font-semibold text-foreground">
+              Want to capture more of this? Meterline can help
+            </h3>
+            <p className="mt-1 text-sm text-foreground/80">
+              Meterline sells committed capacity at 20% off list price and
+              routes each request to the cheapest model that can handle it.
+            </p>
+          </div>
+          <Link
+            href="/calculator"
+            className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-md border border-primary/40 bg-card px-5 text-sm font-medium text-primary transition-colors hover:bg-indigo-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            See your own savings
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
