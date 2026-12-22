@@ -7,7 +7,7 @@
 
 ## Day 2 — 2026-12-17
 > History Contains `0` hrs forgot to update
-**Hours worked:** 
+**Hours worked:** 3
 **Shipped today:** Added pricing and model-tier datasets (`data/pricing.ts`, `data/tiers.ts`), sequential token cost optimization engine (downgrade, caching, batch, routing, committed) with top-3 model options per line, already-efficient detection, and lever-level savings, exported inferred TS types from Zod schemas, set up Vitest (`pnpm test`) with engine unit tests, and added `MODEL_TIERS.md`, `PRICING_SOURCES.md`, and `TESTS.md`
 **Learned:** 
 **Stuck on:** 
@@ -21,14 +21,14 @@
 **Tomorrow:** Wire things up with Backend
 
 ## Day 4 — 2026-12-19
-**Hours worked:** 
+**Hours worked:** 4
 **Shipped today:** Wired Supabase persistence, rate limiting, and API routes — added `POST /api/report` (server-side engine recomputation, 10-char nanoid, `reports` insert), `POST /api/lead` (`leads`/price alert persistence with optional `reportId`), hashed-IP rate limiting via `hit_rate_limit` RPC (`lib/ip.ts`, `lib/ratelimit.ts`), connected `/calculator`, `/report/[id]`, and `/alerts` to live Supabase endpoints, clarified per-request token input helper text with monthly million totals, and added `service_role` privilege grants migration (`20261218000000_grant_service_role.sql`)
 **Learned:** 
 **Stuck on:** 
 **Tomorrow:** Add shareable report link previews, lead capture email delivery, and AI-assisted intake
 
 ## Day 5 — 2026-12-20
-**Hours worked:** 
+**Hours worked:** 4
 **Shipped today:**
 - **Shareable report link previews & OpenGraph image:** Added public `/r/[id]` share page and dynamic `opengraph-image.tsx` with bundled Inter fonts, formatting helpers (`lib/format.ts`), report loader (`lib/report.ts`), and Vitest coverage (`tests/format.test.ts`, `tests/report.test.ts`)
 - **Lead capture & transactional email:** Integrated Resend with lazy Zod env validation, HTML/text email templates (`lib/email-templates.ts`), `lib/email.ts` sender (Idempotency-Key, 8s timeout, optional call-lead owner notification), fail-closed rate limits (`lib/email-guard.ts`), hardened `POST /api/lead` and `POST /api/report` (`Cache-Control: no-store`, 20 req/hr limit), `20261220000000_lead_email.sql` migration, `DEMO_ENABLED`-gated `/demo/email` previews, `ShareLinkButton`, updated `LeadForm` & `ReportOwnerLeadPanel`, and Vitest suites
@@ -38,7 +38,7 @@
 **Tomorrow:**
 
 ## Day 6 — 2026-12-22
-**Hours worked:** 
+**Hours worked:** 3
 **Shipped today:** Adding finishing touches and writing documents
 **Learned:** 
 **Stuck on:** 
